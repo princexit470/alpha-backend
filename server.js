@@ -6,23 +6,20 @@ const app = express();
 app.use(cors());
 
 const SUPABASE_URL = "https://sarergpgiwmgbsinbznr.supabase.co";
-const SUPABASE_SERVICE_KEY = "YAHAN_APNA_SERVICE_ROLE_KEY_DALO"; // Supabase Settings → API → service_role
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || "YAHAN_SERVICE_ROLE_KEY_DALO";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
-// Secret token jo sirf aapke PWA app ke paas hoga
 const APP_SECRET = "ALPHA_SUPER_SECRET_TOKEN_2024";
 
-// PDF stream endpoint - sirf valid token ke saath
 app.get('/api/pdf/:fileName', async (req, res) => {
   const authHeader = req.headers['x-app-token'];
-  
   if (authHeader !== APP_SECRET) {
     return res.status(403).json({ error: 'Unauthorized - App required' });
   }
 
-  const fileName = req.params.fileName;
-  
+  const fileName = decodeURIComponent(req.params.fileName);
+
   try {
     const { data, error } = await supabase.storage
       .from('Alpha pdf')
