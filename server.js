@@ -19,20 +19,25 @@ app.get('/api/pdf/:fileName', async (req, res) => {
   }
 
   const fileName = decodeURIComponent(req.params.fileName);
+  console.log('Requested file:', fileName);
 
   try {
     const { data, error } = await supabase.storage
       .from('Alpha pdf')
       .download(fileName);
 
-    if (error) throw error;
+    if (error) {
+      console.error('Download error:', error);
+      return res.status(404).json({ error: 'PDF not found', details: error.message });
+    }
 
     const buffer = Buffer.from(await data.arrayBuffer());
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'inline');
     res.send(buffer);
   } catch (err) {
-    res.status(404).json({ error: 'PDF not found' });
+    console.error('Catch error:', err);
+    res.status(500).json({ error: 'Server error', details: err.message });
   }
 });
 
