@@ -9,7 +9,6 @@ const SUPABASE_URL = "https://sarergpgiwmgbsinbznr.supabase.co";
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || "YAHAN_SERVICE_ROLE_KEY_DALO";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
-
 const APP_SECRET = "ALPHA_SUPER_SECRET_TOKEN_2024";
 
 app.get('/api/pdf/:fileName', async (req, res) => {
@@ -19,25 +18,20 @@ app.get('/api/pdf/:fileName', async (req, res) => {
   }
 
   const fileName = decodeURIComponent(req.params.fileName);
-  console.log('Requested file:', fileName);
 
   try {
     const { data, error } = await supabase.storage
       .from('Alpha pdf')
       .download(fileName);
 
-    if (error) {
-      console.error('Download error:', error);
-      return res.status(404).json({ error: 'PDF not found', details: error.message });
-    }
+    if (error) throw error;
 
     const buffer = Buffer.from(await data.arrayBuffer());
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'inline');
     res.send(buffer);
   } catch (err) {
-    console.error('Catch error:', err);
-    res.status(500).json({ error: 'Server error', details: err.message });
+    res.status(404).json({ error: 'PDF not found', details: err.message });
   }
 });
 
