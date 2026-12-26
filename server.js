@@ -17,21 +17,56 @@ app.get('/api/pdf/:fileName', async (req, res) => {
     return res.status(403).json({ error: 'Unauthorized - App required' });
   }
 
-  const fileName = decodeURIComponent(req.params.fileName);
+  let fileName = decodeURIComponent(req.params.fileName);
+  // Agar full URL bheja gaya hai to sirf last file name nikaalo
+  if (fileName.includes('/')) {
+    fileName = fileName.split('/').pop();
+  }
+
+  console.log('Requested file:', fileName);
 
   try {
-    const { data, error } = await supabase.storage
+    // Pehle exact match try karo
+    let { data, error } = await supabase.storage
       .from('Alpha pdf')
       .download(fileName);
 
-    if (error) throw error;
+    if (error) {
+      console.log('Exact match fail, listing bucket...');
+      const { data: files, error: listErr } = await supabase.storage.from('Alpha pdf').list();
+      if (listErr) throw listErr;
+
+      console.log('Available:', files.map(f => f.name));
+
+      // Fuzzy match: case-insensitive aur space normalize karke
+      const matched = files.find(f => 
+        f.name.toLowerCase().replace(/\s+/g, ' ') === fileName.toLowerCase().replace(/\s+/g, ' ')
+      ) || files.find(f => 
+        f.name.toLowerCase().includes(fileName.toLowerCase().replace('.pdf', ''))
+      );
+
+      if (!matched) {
+        return res.status(404).json({ 
+          error: 'File not found', 
+          requested: fileName, 
+          available: files.map(f => f.name) 
+        });
+      }
+
+      console.log('Matched:', matched.name);
+      const dl = await supabase.storage.from('Alpha pdf').download(matched.name);
+      data = dl.data;
+      error = dl.error;
+      if (error) throw error;
+    }
 
     const buffer = Buffer.from(await data.arrayBuffer());
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'inline');
     res.send(buffer);
   } catch (err) {
-    res.status(404).json({ error: 'PDF not found', details: err.message });
+    console.error('Server error:', err);
+    res.status(500).json({ error: 'Server error', details: err.message });
   }
 });
 
